@@ -51,7 +51,6 @@ export default function TopHeroSection() {
       toast.error("Please upload an image before saving.");
       return;
     }
-
     const payload = {
       page: values.page,
       title: values.title,

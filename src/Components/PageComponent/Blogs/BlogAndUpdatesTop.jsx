@@ -184,7 +184,6 @@ export default function BlogAndUpdatesTop() {
               </div>
             )}
 
-            {/* Show create button when no data exists */}
             {!blogItem && !showForm && (
               <div className="text-center py-8">
                 <p className="text-gray-500 mb-4">No blog data found.</p>

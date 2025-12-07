@@ -6,6 +6,8 @@ import toast from "react-hot-toast";
 import JoditEditor from "jodit-react";
 import useGetData from "../../../lib/GetDatas";
 import usePatchData from "../../../lib/PatchData";
+import usePostData from "../../../lib/PostData";
+import axios from "axios";
 
 const validationSchema = Yup.object({
   title: Yup.string()
@@ -25,7 +27,8 @@ const validationSchema = Yup.object({
 export default function TakeActionNow() {
   const editor = useRef(null);
   const { data, loading, error, refetch } = useGetData("takeactionnow");
-  const { patch, load: patchLoading } = usePatchData(); // Changed from patchData to patch
+  const { patchData, load: patchLoading } = usePatchData();
+  const { postData, load: postLoading } = usePostData();
   const [showUpdateForm, setShowUpdateForm] = useState(false);
 
   if (loading) return <p>Loading...</p>;
@@ -34,19 +37,55 @@ export default function TakeActionNow() {
   const takeActionItem = data && data.length > 0 ? data[0] : null;
 
   const handleUpdate = async (values, { resetForm }) => {
-    if (!takeActionItem) {
-      toast.error("No data found to update!");
-      return;
-    }
+    const payload = {
+      title: values.title,
+      subtitle: values.subtitle,
+      description: values.description,
+      imageid: values.imageid,
+    };
+
     try {
-      await patch("takeactionnow", takeActionItem.id, values, () => {
+      if (takeActionItem) {
+        await patchData(`takeactionnow/${takeActionItem.id}`, payload);
         toast.success("Updated successfully!");
-        setShowUpdateForm(false);
-        refetch();
-        resetForm();
-      });
-    } catch {
+      } else {
+        await postData("takeactionnow", payload);
+        toast.success("Created successfully!");
+      }
+
+      setShowUpdateForm(false);
+      refetch();
+      resetForm();
+    } catch (err) {
+      console.error(err);
       toast.error("Update failed!");
+    }
+  };
+
+  const handleFileUpload = async (file, setFieldValue) => {
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append("image", file);
+
+    try {
+      const res = await axios.post(
+        "https://sitebackend.aayamglobal.com/fileupload",
+        formData,
+        {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        }
+      );
+
+      const uploaded = res.data;
+      setFieldValue("imageid", uploaded?.id || "");
+      setFieldValue("imageUrl", uploaded?.imageurl || "");
+      toast.success("Image uploaded successfully!");
+    } catch (err) {
+      console.error("Image upload failed:", err);
+      toast.error("Image upload failed!");
     }
   };
 
@@ -71,12 +110,16 @@ export default function TakeActionNow() {
         {/* RIGHT PANEL */}
         <div className="w-full lg:w-[75%]">
           <div className="bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
-            {!takeActionItem ? (
+            {!takeActionItem && !showUpdateForm ? (
               <div className="text-center py-8 text-gray-500">
                 <p>No data found.</p>
-                <p className="text-xs mt-1 text-gray-400">
-                  Contact admin to create initial entry.
-                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowUpdateForm(true)}
+                  className="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold py-2.5 px-6 rounded-full mt-4"
+                >
+                  Create Take Action Now
+                </button>
               </div>
             ) : (
               <Formik
@@ -125,11 +168,7 @@ export default function TakeActionNow() {
                         onChange={(e) => {
                           const file = e.target.files[0];
                           if (file) {
-                            setFieldValue("imageid", file);
-                            setFieldValue(
-                              "imageUrl",
-                              URL.createObjectURL(file)
-                            );
+                            handleFileUpload(file, setFieldValue);
                           }
                         }}
                       />
@@ -175,7 +214,7 @@ export default function TakeActionNow() {
                             ref={editor}
                             value={values.description}
                             config={{
-                              height: 250, // bigger height for better editing
+                              height: 250,
                               toolbarAdaptive: false,
                               width: "100%",
                               minHeight: 200,
@@ -201,17 +240,21 @@ export default function TakeActionNow() {
                           onClick={() => setShowUpdateForm(true)}
                           className="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold py-2.5 px-6 rounded-full"
                         >
-                          Update Take Action Now
+                          {takeActionItem
+                            ? "Update Take Action Now"
+                            : "Create Take Action Now"}
                         </button>
                       )}
                       {showUpdateForm && (
                         <>
                           <button
                             type="submit"
-                            disabled={patchLoading}
+                            disabled={patchLoading || postLoading}
                             className="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                           >
-                            {patchLoading ? "Updating..." : "Save Changes"}
+                            {patchLoading || postLoading
+                              ? "Saving..."
+                              : "Save Changes"}
                           </button>
                           <button
                             type="button"

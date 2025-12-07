@@ -19,7 +19,6 @@ const validationSchema = Yup.object({
     .min(10, "Description must be at least 10 characters"),
 });
 
-// Helper Component for Truncated Description
 function TruncatedDescription({ text }) {
   const [expanded, setExpanded] = useState(false);
   return (
